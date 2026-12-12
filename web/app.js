@@ -3,16 +3,7 @@ const STORAGE_KEY = 'network-monitor-devices';
 const MAPS_KEY = 'network-monitor-maps';
 const ACTIVE_MAP_KEY = 'network-monitor-active-map';
 
-const defaultDevices = [
-  { id: makeId(), name: 'Core-Router-01', location: 'Main Office', ip: '192.168.1.1', type: 'Router', status: 'up', uptime: '45d 6h', lastCheck: 'Just now', latencyMs: 2 },
-  { id: makeId(), name: 'Switch-Floor-2', location: 'Floor 2', ip: '192.168.1.10', type: 'Switch', status: 'up', uptime: '30d 2h', lastCheck: '1 min ago', latencyMs: 3 },
-  { id: makeId(), name: 'Firewall-Edge', location: 'Data Center', ip: '192.168.1.254', type: 'Firewall', status: 'warning', uptime: '12d 4h', lastCheck: '2 min ago', latencyMs: 18 },
-  { id: makeId(), name: 'Server-DB-01', location: 'Data Center', ip: '192.168.10.20', type: 'Server', status: 'up', uptime: '120d 8h', lastCheck: 'Just now', latencyMs: 1 },
-  { id: makeId(), name: 'Server-Web-01', location: 'Data Center', ip: '192.168.10.21', type: 'Server', status: 'down', uptime: '0d 0h', lastCheck: '30 sec ago', latencyMs: null },
-  { id: makeId(), name: 'WiFi-AP-Lobby', location: 'Lobby', ip: '192.168.2.50', type: 'Access Point', status: 'up', uptime: '15d 12h', lastCheck: '3 min ago', latencyMs: 5 },
-  { id: makeId(), name: 'NAS-Backup', location: 'Data Center', ip: '192.168.10.50', type: 'Storage', status: 'up', uptime: '90d 1h', lastCheck: '1 min ago', latencyMs: 2 },
-  { id: makeId(), name: 'Printer-HR', location: 'HR Department', ip: '192.168.3.15', type: 'Printer', status: 'warning', uptime: '5d 3h', lastCheck: '5 min ago', latencyMs: 22 }
-];
+const defaultDevices = [];
 
 let devices = loadDevices();
 let maps = loadMaps();
@@ -27,7 +18,7 @@ function loadDevices() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [...defaultDevices];
     const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed)) {
       return parsed.map(d => ({ id: d.id || makeId(), ...d }));
     }
     return [...defaultDevices];
@@ -99,12 +90,35 @@ function getMapDevices() {
   }).filter(Boolean);
 }
 
-const alerts = [
-  { severity: 'down', title: 'Server-Web-01 is unreachable', text: 'Ping timeout after 3 attempts (192.168.10.21).', time: '2 minutes ago' },
-  { severity: 'warning', title: 'Firewall-Edge high CPU usage', text: 'CPU usage reached 89% for more than 5 minutes.', time: '12 minutes ago' },
-  { severity: 'warning', title: 'Printer-HR low toner', text: 'Toner level reported below 15%.', time: '35 minutes ago' },
-  { severity: 'up', title: 'Core-Router-01 recovered', text: 'Device responded to ping again after brief packet loss.', time: '1 hour ago' }
-];
+function renderMapControls() {
+  const mapSelect = document.getElementById('mapSelect');
+  const deviceSelect = document.getElementById('mapDeviceSelect');
+  const list = document.getElementById('mapDeviceList');
+  if (!mapSelect || !deviceSelect || !list) return;
+
+  const active = getActiveMap();
+  mapSelect.innerHTML = maps.map(m => `<option value="${escapeHtml(m.id)}" ${m.id === active?.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('');
+
+  const inMapIds = new Set((active?.devices || []).map(d => d.deviceId));
+  const available = devices.filter(d => !inMapIds.has(d.id));
+  deviceSelect.innerHTML = available.length
+    ? available.map(d => `<option value="${escapeHtml(d.id)}">${escapeHtml(d.name)} (${escapeHtml(d.ip)})</option>`).join('')
+    : `<option value="">No more devices</option>`;
+
+  if (!active || active.devices.length === 0) {
+    list.innerHTML = '<span class="muted">No devices in this map yet.</span>';
+    return;
+  }
+
+  list.innerHTML = active.devices.map(entry => {
+    const d = devices.find(x => x.id === entry.deviceId);
+    if (!d) return '';
+    const label = `${d.name}${entry.port ? ' [' + entry.port + ']' : ''}`;
+    return `<span class="map-device-chip">${escapeHtml(label)} <button type="button" data-remove-map-device="${escapeHtml(entry.deviceId)}" aria-label="Remove">✕</button></span>`;
+  }).join('');
+}
+
+const alerts = [];
 
 const state = {
   page: 'dashboard',
@@ -271,7 +285,10 @@ function renderMap() {
   nodesLayer.innerHTML = cloudHtml + deviceHtml;
   drawMapLinks();
   bindMapDrag();
-  renderMapDetails(devices.find(d => d.id === selectedMapId) || null);
+  const selected = devices.find(d => d.id === selectedMapId);
+  const active = getActiveMap();
+  const mapEntry = active?.devices.find(x => x.deviceId === selectedMapId);
+  renderMapDetails(selected ? { ...selected, port: mapEntry?.port || selected.port || '' } : null);
 }
 
 function getTrafficForDevice(device) {
@@ -813,6 +830,57 @@ function bindEvents() {
       if (liveTrafficEnabled) startTrafficUpdates(); else stopTrafficUpdates();
     });
   }
+
+  const mapSelect = document.getElementById('mapSelect');
+  if (mapSelect) mapSelect.addEventListener('change', (e) => { setActiveMap(e.target.value); renderMap(); });
+
+  const newMapBtn = document.getElementById('newMapBtn');
+  if (newMapBtn) newMapBtn.addEventListener('click', () => {
+    const name = prompt('Enter a name for the new map:', `Map ${maps.length + 1}`);
+    if (!name) return;
+    const m = { id: makeId(), name: name.trim(), devices: [] };
+    maps.push(m);
+    saveMaps();
+    setActiveMap(m.id);
+    renderMap();
+  });
+
+  const deleteMapBtn = document.getElementById('deleteMapBtn');
+  if (deleteMapBtn) deleteMapBtn.addEventListener('click', () => {
+    const active = getActiveMap();
+    if (!active) return;
+    if (maps.length <= 1) { alert('You must keep at least one map.'); return; }
+    if (!confirm(`Delete map "${active.name}"?`)) return;
+    maps = maps.filter(m => m.id !== active.id);
+    saveMaps();
+    setActiveMap(maps[0].id);
+    renderMap();
+  });
+
+  const addDeviceToMapBtn = document.getElementById('addDeviceToMapBtn');
+  if (addDeviceToMapBtn) addDeviceToMapBtn.addEventListener('click', () => {
+    const active = getActiveMap();
+    if (!active) return;
+    const deviceId = document.getElementById('mapDeviceSelect').value;
+    const port = document.getElementById('mapDevicePort').value.trim();
+    if (!deviceId) return;
+    if (active.devices.some(x => x.deviceId === deviceId)) return;
+    active.devices.push({ deviceId, port });
+    saveMaps();
+    document.getElementById('mapDevicePort').value = '';
+    renderMap();
+  });
+
+  const mapDeviceList = document.getElementById('mapDeviceList');
+  if (mapDeviceList) mapDeviceList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-map-device]');
+    if (!btn) return;
+    const active = getActiveMap();
+    if (!active) return;
+    active.devices = active.devices.filter(x => x.deviceId !== btn.dataset.removeMapDevice);
+    saveMaps();
+    renderMap();
+  });
 
   window.addEventListener('resize', () => {
     if (state.page === 'map') {
