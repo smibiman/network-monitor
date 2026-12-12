@@ -1,0 +1,33 @@
+{
+  "name": "network-monitor",
+  "version": "0.1.0",
+  "description": "Network Monitor desktop app (Electron)",
+  "main": "main.js",
+  "author": "smibiman",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.smibiman.networkmonitor",
+    "productName": "Network Monitor",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    }
+  }
+}

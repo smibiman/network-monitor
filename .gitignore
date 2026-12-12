@@ -12,6 +12,10 @@ config.local.json
 # Node modules
 node_modules/
 
+# Electron build output
+dist/
+out/
+
 # Windows
 Thumbs.db
 Desktop.ini

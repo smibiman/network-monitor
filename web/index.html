@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Network Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">Network Monitor</div>
+          <div class="brand-sub">Inspired by LibreNMS</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-page="dashboard">
+          <span class="nav-icon">▦</span> Dashboard
+        </button>
+        <button class="nav-item" data-page="devices">
+          <span class="nav-icon">⌁</span> Devices
+        </button>
+        <button class="nav-item" data-page="map">
+          <span class="nav-icon">◎</span> Network Map
+        </button>
+        <button class="nav-item" data-page="alerts">
+          <span class="nav-icon">⚠</span> Alerts
+        </button>
+        <button class="nav-item" data-page="settings">
+          <span class="nav-icon">⚙</span> Settings
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="small-label">Environment</div>
+        <div class="env-pill"><span class="dot dot-green"></span> Local Demo</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Network Operations</p>
+          <h1 id="page-title">Dashboard</h1>
+          <p class="subtitle" id="page-subtitle">Overview of your network health and device status.</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="search">
+            <input id="searchInput" type="search" placeholder="Search devices..." aria-label="Search devices" />
+          </div>
+          <button class="btn btn-primary" id="refreshBtn">Refresh</button>
+        </div>
+      </header>
+
+      <section class="stats-grid" id="statsGrid">
+        <article class="stat-card">
+          <div class="stat-label">Total Devices</div>
+          <div class="stat-value" id="stat-total">0</div>
+          <div class="stat-meta">Across all locations</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Up</div>
+          <div class="stat-value stat-up" id="stat-up">0</div>
+          <div class="stat-meta">Healthy devices</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Down</div>
+          <div class="stat-value stat-down" id="stat-down">0</div>
+          <div class="stat-meta">Needs attention</div>
+        </article>
+        <article class="stat-card">
+          <div class="stat-label">Alerts</div>
+          <div class="stat-value stat-warn" id="stat-alerts">0</div>
+          <div class="stat-meta">Active warnings</div>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <div class="panel panel-large">
+          <div class="panel-header">
+            <div>
+              <h2>Devices</h2>
+              <p class="panel-sub">Monitored network devices and services.</p>
+            </div>
+            <div class="panel-header-right">
+              <select id="statusFilter" class="select">
+                <option value="all">All statuses</option>
+                <option value="up">Up</option>
+                <option value="down">Down</option>
+                <option value="warning">Warning</option>
+              </select>
+              <button class="btn btn-primary btn-small" id="addDeviceBtn">+ Add Device</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>Device</th>
+                  <th>IP Address</th>
+                  <th>Type</th>
+                  <th>Uptime</th>
+                  <th>Last Check</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="deviceTableBody">
+                <!-- Rows rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Recent Alerts</h2>
+              <p class="panel-sub">Latest events from your network.</p>
+            </div>
+          </div>
+          <ul class="alert-list" id="alertList">
+            <!-- Alerts rendered by JS -->
+          </ul>
+        </div>
+      </section>
+
+      <section class="content-grid charts-grid" id="chartsSection">
+        <div class="panel panel-large">
+          <div class="panel-header">
+            <div>
+              <h2>Network Traffic (Demo)</h2>
+              <p class="panel-sub">Inbound and outbound traffic overview.</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="trafficChart" height="110"></canvas>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Device Availability</h2>
+              <p class="panel-sub">Current status distribution.</p>
+            </div>
+          </div>
+          <div class="chart-wrap chart-wrap-small">
+            <canvas id="availabilityChart" height="180"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel page-panel hidden" id="mapPanel">
+        <div class="panel-header">
+          <div>
+            <h2>Network Map (Dude-style)</h2>
+            <p class="panel-sub">Create your own map and add selected devices.</p>
+          </div>
+          <div class="panel-header-right">
+            <select id="mapSelect" class="select"></select>
+            <button class="btn btn-secondary btn-small" id="newMapBtn">+ New Map</button>
+            <button class="btn btn-secondary btn-small" id="deleteMapBtn">Delete Map</button>
+            <button class="btn btn-secondary btn-small" id="trafficToggleBtn">Live Traffic: ON</button>
+            <button class="btn btn-secondary btn-small" id="resetMapBtn">Reset Layout</button>
+          </div>
+        </div>
+        <div class="map-legend">
+          <span><i class="legend-dot up"></i> Up</span>
+          <span><i class="legend-dot warning"></i> Warning</span>
+          <span><i class="legend-dot down"></i> Down</span>
+          <span class="muted small-note">Tip: drag icons to reposition.</span>
+        </div>
+        <div class="map-manage">
+          <label class="field map-manage-field">
+            <span>Add device to this map</span>
+            <div class="map-manage-row">
+              <select id="mapDeviceSelect" class="select"></select>
+              <input id="mapDevicePort" class="input" placeholder="Port (e.g. ether1)" />
+              <button class="btn btn-primary btn-small" id="addDeviceToMapBtn">Add</button>
+            </div>
+          </label>
+          <div class="map-manage-field">
+            <span class="setting-label">Devices in this map</span>
+            <div id="mapDeviceList" class="map-device-list muted">No devices in this map yet.</div>
+          </div>
+        </div>
+        <div class="dude-map-wrap">
+          <div class="dude-map" id="dudeMap">
+            <svg class="dude-map-links" id="dudeMapLinks"></svg>
+            <div class="dude-map-nodes" id="dudeMapNodes"></div>
+          </div>
+          <aside class="map-details" id="mapDetails">
+            <div class="map-details-title">Device Details</div>
+            <div id="mapDetailsBody" class="map-details-body muted">Click a device on the map to see details.</div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="panel page-panel hidden" id="settingsPanel">
+        <div class="panel-header">
+          <div>
+            <h2>Settings (Demo)</h2>
+            <p class="panel-sub">This is a static demo UI. Connect a backend later for real monitoring.</p>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-item">
+            <label class="setting-label" for="siteName">Site name</label>
+            <input id="siteName" class="input" value="Network Monitor" />
+          </div>
+          <div class="setting-item">
+            <label class="setting-label" for="refreshInterval">Refresh interval</label>
+            <select id="refreshInterval" class="select full">
+              <option>30 seconds</option>
+              <option selected>1 minute</option>
+              <option>5 minutes</option>
+            </select>
+          </div>
+          <div class="setting-item">
+            <label class="setting-label">Mode</label>
+            <div class="muted-box">Demo mode (mock data). Next step: connect real ping/SNMP checks.</div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>Network Monitor v0.1.0 (Demo)</span>
+        <span id="lastUpdated">Last updated: --</span>
+      </footer>
+    </main>
+  </div>
+
+  <div class="modal hidden" id="deviceModal" aria-hidden="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="modalTitle">Add Device</h2>
+          <p class="panel-sub">Save device details for monitoring.</p>
+        </div>
+        <button class="icon-btn" id="closeModalBtn" aria-label="Close">✕</button>
+      </div>
+      <form id="deviceForm" class="modal-body">
+        <input type="hidden" id="deviceId" />
+        <div class="form-grid">
+          <label class="field">
+            <span>Device name</span>
+            <input id="deviceName" class="input" required placeholder="e.g. Core-Router-01" />
+          </label>
+          <label class="field">
+            <span>IP / Hostname</span>
+            <input id="deviceIp" class="input" required placeholder="e.g. 192.168.1.1" />
+          </label>
+          <label class="field">
+            <span>Port / Interface</span>
+            <input id="devicePort" class="input" placeholder="e.g. ether1 / Gi0/1" />
+          </label>
+          <label class="field">
+            <span>Type</span>
+            <select id="deviceType" class="select full">
+              <option>Router</option>
+              <option>Switch</option>
+              <option>Firewall</option>
+              <option>Server</option>
+              <option>Access Point</option>
+              <option>Storage</option>
+              <option>Printer</option>
+              <option>Other</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Location</span>
+            <input id="deviceLocation" class="input" placeholder="e.g. Data Center" />
+          </label>
+          <label class="field">
+            <span>Status</span>
+            <select id="deviceStatus" class="select full">
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+              <option value="warning">Warning</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="cancelModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveDeviceBtn">Save Device</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="context-menu hidden" id="contextMenu">
+    <button data-menu="details">View details</button>
+    <button data-menu="ping">Check status (Ping)</button>
+    <button data-menu="edit">Edit device</button>
+    <button data-menu="delete" class="danger">Delete device</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
