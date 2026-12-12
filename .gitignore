@@ -1,0 +1,17 @@
+﻿# Database files
+*.db
+*.sqlite
+
+# Logs
+logs/
+*.log
+
+# User settings
+config.local.json
+
+# Node modules
+node_modules/
+
+# Windows
+Thumbs.db
+Desktop.ini
